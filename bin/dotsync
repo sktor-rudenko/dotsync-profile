@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+ROOT_DIR=$(cd -- "$SCRIPT_DIR/.." && pwd)
+# shellcheck source=../lib/common.sh
+source "$ROOT_DIR/lib/common.sh"
+
+usage() {
+  cat <<'USAGE'
+Usage: dotsync --target DIR [options]
+
+Copy whitelisted dotfiles from a source root to a target root.
+
+Options:
+  --source DIR       Source root (default: $HOME)
+  --target DIR       Target root (required)
+  --whitelist FILE   JSON whitelist (default: conf/whitelist.json)
+  --backup DIR       Backup root (default: TARGET/.dotsync-backup)
+  --dry-run          Print planned copies without writing
+  --force            Replace differing target files
+  -h, --help         Show this help
+USAGE
+}
+
+source_dir=${HOME:-}
+target_dir=
+whitelist_file="$ROOT_DIR/conf/whitelist.json"
+backup_dir=
+dry_run=0
+force=0
+
+while (($# > 0)); do
+  case "$1" in
+    --source)
+      [[ $# -ge 2 ]] || die "missing value for --source"
+      source_dir=$2
+      shift 2
+      ;;
+    --target)
+      [[ $# -ge 2 ]] || die "missing value for --target"
+      target_dir=$2
+      shift 2
+      ;;
+    --whitelist)
+      [[ $# -ge 2 ]] || die "missing value for --whitelist"
+      whitelist_file=$2
+      shift 2
+      ;;
+    --backup)
+      [[ $# -ge 2 ]] || die "missing value for --backup"
+      backup_dir=$2
+      shift 2
+      ;;
+    --dry-run)
+      dry_run=1
+      shift
+      ;;
+    --force)
+      force=1
+      shift
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      die "unknown option: $1"
+      ;;
+  esac
+done
+
+[[ -n $source_dir ]] || die "source root is empty"
+[[ -n $target_dir ]] || die "target root is required"
+[[ -d $source_dir ]] || die "source root not found: $source_dir"
+
+mkdir -p -- "$target_dir"
+[[ -n $backup_dir ]] || backup_dir="$target_dir/.dotsync-backup"
+
+while IFS= read -r rel; do
+  [[ -n $rel ]] || continue
+  is_safe_rel_path "$rel" || die "unsafe whitelist path: $rel"
+  copy_one "$source_dir" "$target_dir" "$backup_dir" "$force" "$dry_run" "$rel"
+done < <(read_whitelist "$whitelist_file")
