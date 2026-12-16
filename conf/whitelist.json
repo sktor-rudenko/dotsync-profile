@@ -1,0 +1,8 @@
+{
+  "include": [
+    ".bashrc",
+    ".vimrc",
+    "config/git/ignore",
+    "missing.conf"
+  ]
+}
