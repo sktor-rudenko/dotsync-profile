@@ -39,4 +39,12 @@ grep -q '^copied .bashrc$' "$tmp_dir/third.txt"
 [[ -f "$backup_root/.bashrc" ]]
 cmp "$source_root/.bashrc" "$target_root/.bashrc"
 
+unsafe_file="$tmp_dir/unsafe.json"
+printf '{"include":["../secret"]}\n' > "$unsafe_file"
+if "$ROOT_DIR/bin/dotsync" --source "$source_root" --target "$target_root" --whitelist "$unsafe_file" --backup "$backup_root" > "$tmp_dir/unsafe.txt" 2>&1; then
+  printf 'unsafe path was accepted\n' >&2
+  exit 1
+fi
+grep -q 'unsafe whitelist path' "$tmp_dir/unsafe.txt"
+
 printf 'all tests passed\n'
